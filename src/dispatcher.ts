@@ -52,6 +52,17 @@ const server= createServer((req, res) => {
                     }
                 }
 
+                if (e instanceof Array) {
+                    const formattedErrors = e.map(err => ({
+                        field: err.property,
+                        errors: Object.values(err.constraints || {}),
+                    }));
+                    res.statusCode = 400
+                    res.statusMessage = 'Bad Request';
+                    res.write(JSON.stringify(formattedErrors))
+                }
+
+
                 res.statusCode = 400
                 res.statusMessage = 'Bad Request';
             }
