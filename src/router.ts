@@ -2,7 +2,6 @@ import {CONTROLLER_METADATA_KEY} from "src/decorators/controller";
 import {METHOD_METADATA_KEY, METHOD_PATH_METADATA_KEY} from "src/decorators/methods";
 import {Method, METHODS} from "src/types";
 import {Ctx} from "src/container";
-import {UsersController} from "src/users/controller";
 import {PROPERTY_METADATA_TYPE} from "src/decorators/params";
 import {createRouteRegexp} from "src/utils/create-route-regexp";
 import {modules} from "src/modules";
@@ -27,7 +26,7 @@ export class Router {
 
     private routes: Record<Method, Route[]> = {
         [METHODS.get]: [],
-        [METHODS.post]: []
+        [METHODS.post]: [],
     }
 
 
@@ -75,7 +74,7 @@ export class Router {
     }
 
     findRoute() {
-        const routes = this.routes[this.method];
+        const routes = this.routes[this.method] || [];
         for (const route of routes) {
             const paramsMatch = route.regexp.exec(this.path);
             if (paramsMatch) {
@@ -96,7 +95,7 @@ export class Router {
             container.bind(PROPERTY_METADATA_TYPE.param, params);
             container.bind(PROPERTY_METADATA_TYPE.query, this.queries);
 
-            const controller = container.resolve(UsersController)
+            const controller = container.resolve(route.controller)
             return await container.invoke(controller, route.handler.name);
         }
     }
