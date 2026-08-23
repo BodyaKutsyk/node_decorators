@@ -1,8 +1,7 @@
 import {CONTROLLER_METADATA_KEY} from "src/decorators/controller";
 import {METHOD_METADATA_KEY, METHOD_PATH_METADATA_KEY} from "src/decorators/methods";
 import {Method, METHODS} from "src/types";
-import {Ctx} from "src/container";
-import {PROPERTY_METADATA_TYPE} from "src/decorators/params";
+import {Container, Ctx} from "src/container";
 import {createRouteRegexp} from "src/utils/create-route-regexp";
 import {modules} from "src/modules";
 
@@ -17,12 +16,13 @@ interface Route {
     paramNames: string[];
     handler: Function;
     controller: Ctx;
+    container: Container;
 }
 
 export class Router {
-    private path: string;
-    private method: Method;
-    private queries: Record<string, unknown>;
+    private readonly path: string;
+    private readonly method: Method;
+    private readonly queries: Record<string, unknown>;
 
     private routes: Record<Method, Route[]> = {
         [METHODS.get]: [],
@@ -38,7 +38,7 @@ export class Router {
     }
 
     private initialize() {
-        for (const controller of modules.keys()) {
+        for (const [controller, container] of modules.entries()) {
             const prefix = Reflect.getOwnMetadata(CONTROLLER_METADATA_KEY, controller);
             const controllerMethods = Object.getOwnPropertyNames(controller.prototype).slice(1)
             controllerMethods.map(controllerMethod => {
@@ -52,6 +52,7 @@ export class Router {
                     regexp,
                     paramNames,
                     controller,
+                    container
                 }
 
 
@@ -75,28 +76,21 @@ export class Router {
 
     findRoute() {
         const routes = this.routes[this.method] || [];
-        for (const route of routes) {
-            const paramsMatch = route.regexp.exec(this.path);
+        for (const { regexp, controller, paramNames, handler, container } of routes) {
+            const paramsMatch = regexp.exec(this.path);
             if (paramsMatch) {
-                return { paramsMatch , route };
+                const params: Record<string, string> = {};
+
+                if (!controller) {
+                    throw new Error('No matching controller for this route');
+                }
+
+                paramNames.map((param, i) => {
+                    params[param] = paramsMatch[i + 1]
+                })
+
+                return { params, queries: this.queries, controller, methodName: handler.name, container }
             }
-        }
-    }
-
-    async prepareHandler({ body, paramsMatch, route }: { body: string, paramsMatch: RegExpExecArray, route: Route }) {
-        const container = modules.get(route.controller);
-        if (container) {
-            const params: Record<string, string> = {};
-
-            route.paramNames.map((param, i) => {
-                params[param] = paramsMatch[i + 1]
-            })
-            container.bind(PROPERTY_METADATA_TYPE.body, body);
-            container.bind(PROPERTY_METADATA_TYPE.param, params);
-            container.bind(PROPERTY_METADATA_TYPE.query, this.queries);
-
-            const controller = container.resolve(route.controller)
-            return await container.invoke(controller, route.handler.name);
         }
     }
 }

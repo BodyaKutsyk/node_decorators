@@ -1,0 +1,89 @@
+import {
+    PARAM_METADATA_KEY,
+    PROPERTY_METADATA_TYPE,
+    PropertyMetadataValue,
+    PropertyMetadataValues
+} from "src/decorators/params";
+import {ValidationPipe} from "src/pipes/validation.pipe";
+
+export interface RequestContext {
+    body?: Record<string, unknown>;
+    param?: Record<string, unknown>;
+    query?: Record<string, unknown>
+}
+
+interface ExecutionContext {
+    instance: unknown;
+    methodName: string
+}
+
+type Handler = (...args: unknown[]) => unknown;
+
+export class Executor {
+    private readonly args: unknown[] = [];
+    constructor(private readonly executionContext: ExecutionContext) {}
+
+    private getPropertyMetadataValues(): PropertyMetadataValues {
+        return Reflect.getOwnMetadata(
+            PARAM_METADATA_KEY, Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName
+        ) || new Map();
+    }
+
+    private prepareRequestContext(requestContext: RequestContext) {
+        const propertyMetadataValues: Map<symbol, Record<string, unknown>> = new Map();
+
+        for (const [key, value] of Object.entries(requestContext)) {
+            propertyMetadataValues.set(PROPERTY_METADATA_TYPE[key as keyof typeof  PROPERTY_METADATA_TYPE], value);
+        }
+
+        return propertyMetadataValues;
+    }
+
+    private async processParams(requestContext: RequestContext) {
+        const propertyMetadataValues = this.getPropertyMetadataValues();
+        const processedRequestData = this.prepareRequestContext(requestContext);
+
+        for (const [key, propertyMetadataValue] of propertyMetadataValues) {
+            const { data, pipe, type } = propertyMetadataValue;
+            let result: any = processedRequestData.get(type)  || {};
+            if (data) {
+                if (!result[data]) {
+                    throw new Error(`No binding for the: ${data}`)
+                }
+
+                result = result[data];
+            }
+
+            if (pipe) {
+                result = await this.validateParam(propertyMetadataValue, result) as Record<string, unknown>;
+            }
+
+
+            this.args[key] = result;
+        }
+    }
+
+    private async validateParam({ pipe, index }: PropertyMetadataValue, param: Record<string, unknown>) {
+        const paramTypes = Reflect.getOwnMetadata('design:paramtypes', Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName);
+        const paramType = paramTypes[index];
+        if (pipe instanceof ValidationPipe) {
+            const { errors, success, data } = await pipe.validate(param, paramType)
+
+            if (success) {
+                return data;
+            }
+
+            if (errors?.length) {
+                throw errors;
+            }
+        }
+    }
+
+    async execute(requestContext: RequestContext) {
+        await this.processParams(requestContext);
+
+        const instance = this.executionContext.instance as Record<string, Handler>;
+
+        return instance[this.executionContext.methodName](...this.args);
+    }
+}
