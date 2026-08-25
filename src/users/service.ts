@@ -12,7 +12,7 @@ export class UsersService {
     getUsers() {
         return this.database.getAll();
     }
-    getUser(id: string) {
+    getUser(id: number) {
         return this.database.get(id);
     }
     createUser(user: CreateUserDto) {

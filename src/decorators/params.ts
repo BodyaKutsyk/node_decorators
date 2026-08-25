@@ -71,8 +71,8 @@ export function Body(dataOrPipe?: string | Pipe, pipe?: Pipe): Function {
     }
 }
 
-export function Param(pipe?: Pipe): Function;
-export function Param(data?: string): Function;
+// export function Param(pipe?: Pipe): Function;
+// export function Param(data?: string): Function;
 export function Param(dataOrPipe?: string | Pipe, pipe?: Pipe): Function {
     return function (target: any, propertyKey: string, paramIndex: number) {
         setParamMetadata({ target, propertyKey, paramIndex, dataOrPipe, pipe, propertyMetadataType: PROPERTY_METADATA_TYPE.param })

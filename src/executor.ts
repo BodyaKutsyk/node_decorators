@@ -5,11 +5,16 @@ import {
     PropertyMetadataValues
 } from "src/decorators/params";
 import {ValidationPipe} from "src/pipes/validation.pipe";
+import {GUARDS_METADATA_TYPE} from "src/decorators/use-guards";
+import {Guard} from "src/types";
+import {Ctx} from "src/container";
+import {ForbiddenError, ValidationError} from "src/errors";
 
 export interface RequestContext {
     body?: Record<string, unknown>;
     param?: Record<string, unknown>;
-    query?: Record<string, unknown>
+    query?: Record<string, unknown>;
+    request: Request;
 }
 
 interface ExecutionContext {
@@ -22,6 +27,23 @@ type Handler = (...args: unknown[]) => unknown;
 export class Executor {
     private readonly args: unknown[] = [];
     constructor(private readonly executionContext: ExecutionContext) {}
+
+    private guard(request: Request) {
+        const guards: Ctx<Guard>[] = Reflect.getOwnMetadata(
+            GUARDS_METADATA_TYPE, Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName
+        ) || [];
+        let allPassed = true;
+
+        for (const Guard of guards) {
+            const guard = new Guard(request);
+
+            if (!guard.check(request)) {
+                allPassed = false;
+            }
+        }
+
+        return allPassed;
+    }
 
     private getPropertyMetadataValues(): PropertyMetadataValues {
         return Reflect.getOwnMetadata(
@@ -46,18 +68,16 @@ export class Executor {
         for (const [key, propertyMetadataValue] of propertyMetadataValues) {
             const { data, pipe, type } = propertyMetadataValue;
             let result: any = processedRequestData.get(type)  || {};
-            if (data) {
-                if (!result[data]) {
-                    throw new Error(`No binding for the: ${data}`)
-                }
-
-                result = result[data];
-            }
 
             if (pipe) {
                 result = await this.validateParam(propertyMetadataValue, result) as Record<string, unknown>;
             }
 
+            if (data) {
+                if (!result[data]) {
+                    throw new ValidationError({message: `No binding for the ${type.toString()}: ${data}`})
+                }
+            }
 
             this.args[key] = result;
         }
@@ -74,16 +94,21 @@ export class Executor {
             }
 
             if (errors?.length) {
-                throw errors;
+                throw new ValidationError({ data: errors });
             }
         }
     }
 
     async execute(requestContext: RequestContext) {
+        if (!this.guard(requestContext.request)) {
+            throw new ForbiddenError();
+        }
+
         await this.processParams(requestContext);
 
         const instance = this.executionContext.instance as Record<string, Handler>;
 
         return instance[this.executionContext.methodName](...this.args);
+
     }
 }
