@@ -5,7 +5,8 @@ import {Method} from "src/types";
 import {isJSON} from "src/utils/isJSON";
 import {Executor, RequestContext} from "src/executor";
 import {messageToRequest} from "src/utils/messageToRequest";
-import {CustomError, NotFoundError, ValidationError} from "src/errors";
+import {CustomError, InternalError, NotFoundError, ValidationError} from "src/errors";
+import {ExceptionFilter} from "src/filters/exception.filter";
 
 function checkBody(contentType: string = '', body?: string) {
     return contentType === 'application/json' && !!body?.trim() ? isJSON(body) : false
@@ -25,7 +26,7 @@ const server= createServer((req, res) => {
 
         try {
             if (!route) {
-                throw new NotFoundError('No matching route');
+                throw new NotFoundError(`No matching route for path ${router.getPath()}`);
             }
 
             const { controller, params, queries, methodName, container  } = route;
@@ -53,25 +54,11 @@ const server= createServer((req, res) => {
                 res.end();
             }
         } catch (e) {
-            console.log(e)
-            if (e instanceof CustomError) {
-                let processedErrorMessage: { message: string, data?: unknown } = {
-                    message: e.message,
-                };
-                res.statusCode = e.statusCode;
-                res.statusMessage = e.name;
+            const error = e instanceof  CustomError ? e : new InternalError();
+            const request = await messageToRequest(req, body);
+            const exceptionFilter = new ExceptionFilter(request, res);
 
-                if (e.data) {
-                    processedErrorMessage.data = e.data;
-                }
-
-                res.end(JSON.stringify(processedErrorMessage))
-            } else {
-                const error = new CustomError();
-                res.statusCode = error.statusCode;
-                res.statusMessage = error.message;
-                res.end();
-            }
+            exceptionFilter.catch(error);
         }
 
         body = ''

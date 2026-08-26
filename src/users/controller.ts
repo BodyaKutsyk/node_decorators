@@ -23,7 +23,7 @@ export class UsersController {
         const user =  this.usersService.getUser(params.id);
 
         if (!user) {
-            throw new NotFoundError(`User with id: ${params.id} is not found`);
+            throw new NotFoundError(`User with id ${params.id} is not found`);
         }
 
         return user;

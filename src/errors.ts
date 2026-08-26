@@ -30,3 +30,8 @@ export class NotFoundError extends CustomError {
     name = 'Not Found';
     statusCode = 404;
 }
+
+export class InternalError extends CustomError {
+    name = 'Internal Server Error';
+    statusCode = 500;
+}
