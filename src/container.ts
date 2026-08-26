@@ -41,7 +41,7 @@ export class Container {
 
                 if (inject) {
                     processedParameter = inject as Ctx;
-                } else if (!!Object.getPrototypeOf(parameter)){
+                } else if (!token && !!Object.getPrototypeOf(parameter)){
                     processedParameter = parameter;
                 } else {
                     throw new Error(`No binding found for token: ${token.toString()}`)

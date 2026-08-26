@@ -1,7 +1,9 @@
 import {CustomError} from "src/errors";
 import {ServerResponse} from "node:http";
+import {LifecycleTester} from "src/utils/lifecycle-tester";
 
 export class ExceptionFilter {
+    private readonly lifecycleTester = new LifecycleTester()
     constructor(private readonly req: Request, private readonly res: ServerResponse) {}
     catch(e: CustomError) {
         let processedErrorMessage: { message: string, data?: unknown } = {
@@ -14,6 +16,7 @@ export class ExceptionFilter {
             processedErrorMessage.data = e.data;
         }
 
+        this.lifecycleTester.addStep('filter')
         this.res.end(JSON.stringify(processedErrorMessage))
     }
 }

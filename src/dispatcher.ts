@@ -2,25 +2,31 @@ import 'reflect-metadata'
 import {createServer} from 'node:http';
 import {Router} from "src/router";
 import {Method} from "src/types";
-import {isJSON} from "src/utils/isJSON";
+import {isJson} from "src/utils/is-json";
 import {Executor, RequestContext} from "src/executor";
-import {messageToRequest} from "src/utils/messageToRequest";
+import {messageToRequest} from "src/utils/message-to-request";
 import {CustomError, InternalError, NotFoundError, ValidationError} from "src/errors";
 import {ExceptionFilter} from "src/filters/exception.filter";
+import {LifecycleTester} from "src/utils/lifecycle-tester";
 
 function checkBody(contentType: string = '', body?: string) {
-    return contentType === 'application/json' && !!body?.trim() ? isJSON(body) : false
+    return contentType === 'application/json' && !!body?.trim() ? isJson(body) : false
 }
 
 const server= createServer((req, res) => {
     const path = new URL(req.url || '', `http://${req.headers.host}`);
     const router = new Router({ path: path.pathname, method: req.method as Method, queries: path.searchParams })
+    const lifeCycleTester = new LifecycleTester();
+    lifeCycleTester.reset();
     let body: string = '';
+
+
     req.on('data', (chunk) => {
         body += chunk;
     })
 
     req.on('end', async () => {
+
         const contentType = req.headers['content-type'];
         const route = router.findRoute();
 
@@ -54,13 +60,18 @@ const server= createServer((req, res) => {
                 res.end();
             }
         } catch (e) {
-            const error = e instanceof  CustomError ? e : new InternalError();
+            const isInternalError = e instanceof CustomError;
+
+            if (isInternalError) {
+                console.log(e)
+            }
+
+            const error = isInternalError ? e : new InternalError();
             const request = await messageToRequest(req, body);
             const exceptionFilter = new ExceptionFilter(request, res);
 
             exceptionFilter.catch(error);
         }
-
         body = ''
     })
 });

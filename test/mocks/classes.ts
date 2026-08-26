@@ -41,3 +41,8 @@ export class UserService {
         public repository: UserRepository
     ) {}
 }
+
+@Injectable()
+export class UserServiceWithoutBinding {
+    constructor(@Inject(TYPES.noBinding) private readonly repository: UserRepository) {}
+}

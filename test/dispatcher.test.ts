@@ -39,8 +39,11 @@ describe('POST /users', () => {
 })
 
 describe("GET /users", () => {
+    const headers = {
+        'Authorization': '1',
+    }
     it ('should return 200 OK and users', async () => {
-        const response = await request(server).get('/users');
+        const response = await request(server).get('/users').set(headers);
         const expected = [{
                 id: 1,
                 email: "myemail@gmail.com",

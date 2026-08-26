@@ -29,6 +29,7 @@ export class UsersController {
         return user;
     }
 
+    @useGuards(AuthGuard)
     @Get()
     getUsers() {
         return this.usersService.getUsers();

@@ -1,4 +1,4 @@
-export function isJSON(json: string) {
+export function isJson(json: string) {
     try {
         JSON.parse(json);
         return true;

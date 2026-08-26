@@ -10,6 +10,7 @@ import {Guard, Interceptor} from "src/types";
 import {Ctx} from "src/container";
 import {ForbiddenError, ValidationError} from "src/errors";
 import {INTERCEPTORS_METADATA_KEY} from "src/decorators/use-interceptors";
+import {LifecycleTester} from "src/utils/lifecycle-tester";
 
 export interface RequestContext {
     body?: Record<string, unknown>;
@@ -27,6 +28,7 @@ type Handler = (...args: unknown[]) => unknown;
 
 export class Executor {
     private readonly args: unknown[] = [];
+    private readonly lifecycleTester = new LifecycleTester();
     constructor(private readonly executionContext: ExecutionContext) {}
 
     private guard(request: Request) {
@@ -124,6 +126,7 @@ export class Executor {
             await this.processParams(requestContext);
 
             const instance = this.executionContext.instance as Record<string, Handler>;
+            this.lifecycleTester.addStep('handler');
             return instance[this.executionContext.methodName](...this.args)
         }
 
