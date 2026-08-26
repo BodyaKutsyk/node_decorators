@@ -1,13 +1,13 @@
 import { INJECTABLE, InjectableMetadata, Scope } from "./decorators/injectable";
-import { PARAM_METADATA_KEY, Token } from "./decorators/inject";
+import { INJECT_METADATA_KEY, Token } from "./decorators/inject";
 
-type Ctx<T = unknown> =  new (...args: any[]) => T
+export type Ctx<T = unknown> =  new (...args: any[]) => T
 
 export class Container {
-    private injectsMap = new Map<Token, Ctx>()
+    private injectsMap = new Map<Token, unknown>()
     private instances = new Map<Ctx, unknown>()
 
-    bind(token: Token, target: Ctx) {
+    bind(token: Token, target: unknown) {
         this.injectsMap.set(token, target);
     }
 
@@ -29,7 +29,7 @@ export class Container {
         }
 
         const parameters: Ctx[]  = (Reflect.getMetadata('design:paramtypes', target)) || [];
-        const injectMetadata: Map<number, Token> = Reflect.getMetadata(PARAM_METADATA_KEY, target) || new Map();
+        const injectMetadata: Map<number, Token> = Reflect.getMetadata(INJECT_METADATA_KEY, target) || new Map();
 
         const args = parameters.map((parameter, i) => {
             const hasToken = injectMetadata.has(i);
@@ -40,7 +40,7 @@ export class Container {
                 const inject = this.injectsMap.get(token);
 
                 if (inject) {
-                    processedParameter = inject;
+                    processedParameter = inject as Ctx;
                 } else {
                     throw new Error(`No binding found for token: ${token.toString()}`)
                 }
@@ -58,3 +58,4 @@ export class Container {
         return instance;
     }
 }
+
