@@ -8,6 +8,7 @@ import {messageToRequest} from "src/utils/message-to-request";
 import {CustomError, InternalError, NotFoundError, ValidationError} from "src/errors";
 import {ExceptionFilter} from "src/filters/exception.filter";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
+import {asyncRequestStorage} from "src/utils/async-request-storage";
 
 function checkBody(contentType: string = '', body?: string) {
     return contentType === 'application/json' && !!body?.trim() ? isJson(body) : false
@@ -29,49 +30,53 @@ const server= createServer((req, res) => {
 
         const contentType = req.headers['content-type'];
         const route = router.findRoute();
+        const requestId = req.headers['x-request-id'] as string;
 
-        try {
-            if (!route) {
-                throw new NotFoundError(`No matching route for path ${router.getPath()}`);
-            }
-
-            const { controller, params, queries, methodName, container  } = route;
-            const instance = container.resolve(controller);
-            const executor = new Executor({ instance, methodName });
-            let processedBody: Record<string, unknown> = {};
-
-            if (checkBody(contentType, body)) {
-                processedBody = JSON.parse(body);
-            } else {
-                if (req.method === 'POST') {
-                    throw new ValidationError({ message: 'Unsupported content type' })
+        await asyncRequestStorage.run({ requestId }, async () => {
+            try {
+                if (!route) {
+                    throw new NotFoundError(`No matching route for path ${router.getPath()}`);
                 }
+
+                const { controller, params, queries, methodName, container  } = route;
+                const instance = container.resolve(controller);
+                const executor = new Executor({ instance, methodName });
+                let processedBody: Record<string, unknown> = {};
+
+                if (checkBody(contentType, body)) {
+                    processedBody = JSON.parse(body);
+                } else {
+                    if (req.method === 'POST') {
+                        throw new ValidationError({ message: 'Unsupported content type' })
+                    }
+                }
+
+                const request = await messageToRequest(req, body);
+                const requestContext: RequestContext = { param: params, query: queries, body: processedBody, request };
+                const response = await executor.execute(requestContext);
+
+                if (response) {
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify(response));
+                } else {
+                    res.statusCode = 204;
+                    res.end();
+                }
+            } catch (e) {
+                const isInternalError = e instanceof CustomError;
+
+                if (isInternalError) {
+                    console.log(e)
+                }
+
+                const error = isInternalError ? e : new InternalError();
+                const request = await messageToRequest(req, body);
+                const exceptionFilter = new ExceptionFilter(request, res);
+
+                exceptionFilter.catch(error);
             }
+        })
 
-            const request = await messageToRequest(req, body);
-            const requestContext: RequestContext = { param: params, query: queries, body: processedBody, request };
-            const response = await executor.execute(requestContext);
-
-            if (response) {
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify(response));
-            } else {
-                res.statusCode = 204;
-                res.end();
-            }
-        } catch (e) {
-            const isInternalError = e instanceof CustomError;
-
-            if (isInternalError) {
-                console.log(e)
-            }
-
-            const error = isInternalError ? e : new InternalError();
-            const request = await messageToRequest(req, body);
-            const exceptionFilter = new ExceptionFilter(request, res);
-
-            exceptionFilter.catch(error);
-        }
         body = ''
     })
 });

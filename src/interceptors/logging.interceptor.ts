@@ -1,5 +1,6 @@
 import {Interceptor} from "src/types";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
+import {asyncRequestStorage} from "src/utils/async-request-storage";
 
 export class LoggingInterceptor extends Interceptor {
     private readonly lifecycleTester = new LifecycleTester();
@@ -7,7 +8,11 @@ export class LoggingInterceptor extends Interceptor {
         super();
     }
     async intercept(request: Request, next: () => unknown) {
+        const state = asyncRequestStorage.getStore();
         const start = new Date().getTime();
+        if (state?.requestId) {
+            console.log(`requestId: ${state.requestId}`)
+        }
         this.lifecycleTester.addStep('[before] interceptor')
 
         try {
