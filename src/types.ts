@@ -1,4 +1,4 @@
-import {ClassConstructor} from "class-transformer";
+import {CreatedDto} from "src/utils/create-dto";
 
 export const METHODS = {
     get: 'GET',
@@ -8,7 +8,7 @@ export const METHODS = {
 export type Method = typeof METHODS[keyof typeof  METHODS]
 
 export class Pipe {
-    validate<T>(data: unknown, type: ClassConstructor<T>): any {}
+    validate<T>(data: unknown, type: CreatedDto<T>): any {}
 }
 
 export class Guard {

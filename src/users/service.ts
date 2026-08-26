@@ -19,6 +19,6 @@ export class UsersService {
     }
     async createUser(user: CreateUserDto) {
         await timeout(1000);
-        this.database.add(user);
+        this.database.add(user as unknown as User);
     }
 }

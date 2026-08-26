@@ -1,9 +1,8 @@
-import {IsNumber, IsPositive} from "class-validator";
-import {Type} from "class-transformer";
+import { z } from "zod";
+import { createDto } from "src/utils/create-dto";
 
-export class GetUserParamDto {
-    @Type(() => Number)
-    @IsNumber()
-    @IsPositive()
-    id!: number
-}
+export const getUserParamScheme = z.object({
+    id: z.coerce.number().positive()
+})
+
+export class GetUserParamDto extends createDto(getUserParamScheme) {}

@@ -1,27 +1,28 @@
 import { Pipe } from "src/types";
-import {ClassConstructor, plainToInstance} from "class-transformer";
-import {validate, ValidationError} from "class-validator";
+import {CreatedDto} from "src/utils/create-dto";
+import { ErrorData } from "src/errors"
 
 interface ValidateResponse<T> {
     data?: T
-    errors?: ValidationError[];
+    errors?: ErrorData[];
     success: boolean;
 }
 
 export class ValidationPipe extends Pipe {
-    async validate<T>(body: unknown, type: ClassConstructor<T>): Promise<ValidateResponse<T>> {
-        const instance = plainToInstance(type, body);
-        const errors = await validate(instance as object);
-        if (errors.length) {
+    validate<T>(body: unknown, dto: CreatedDto<T>): ValidateResponse<T> {
+        const { data, success, error } = dto.schema.safeParse(body);
+        if (error) {
+            const processedErrors = error.issues.map(({ path, message }) => ({
+                name: path.join(' => '),
+                message
+            }))
+
             return {
-                success: false,
-                errors,
+                success,
+                errors: processedErrors,
             }
         }
 
-        return  {
-            success: true,
-            data: instance,
-        }
+        return  { success, data }
     }
 }

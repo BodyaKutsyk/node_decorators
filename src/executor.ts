@@ -103,7 +103,7 @@ export class Executor {
         const paramTypes = Reflect.getOwnMetadata('design:paramtypes', Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName);
         const paramType = paramTypes[index];
         if (pipe instanceof ValidationPipe) {
-            const { errors, success, data } = await pipe.validate(param, paramType)
+            const { success, data, errors } = pipe.validate(param, paramType)
 
             if (success) {
                 return data;

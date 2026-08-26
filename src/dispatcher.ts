@@ -58,15 +58,12 @@ const server= createServer((req, res) => {
                 let processedErrorMessage: { message: string, data?: unknown } = {
                     message: e.message,
                 };
-                    res.statusCode = e.statusCode;
-                    res.statusMessage = e.name;
+                res.statusCode = e.statusCode;
+                res.statusMessage = e.name;
 
-                    if (e.data) {
-                        processedErrorMessage.data = e.data instanceof Array ? e.data.map(err => ({
-                            field: err.property,
-                            errors: Object.values(err.constraints || {}),
-                        })) : e.data;
-                    }
+                if (e.data) {
+                    processedErrorMessage.data = e.data;
+                }
 
                 res.end(JSON.stringify(processedErrorMessage))
             } else {

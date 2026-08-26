@@ -6,13 +6,13 @@ import {Injectable} from "src/decorators/injectable";
 import {UsersService} from "src/users/service";
 import {Body, Param} from "src/decorators/params";
 import {ValidationPipe} from "src/pipes/validation.pipe";
-import {CreateUserDto} from "src/dto/create-user.dto";
 import {useGuards} from "src/decorators/use-guards";
 import {AuthGuard} from "src/guards/auth.guard";
 import {NotFoundError} from "src/errors";
 import {GetUserParamDto} from "src/dto/get-user-param.dto";
 import { UseInterceptors } from "src/decorators/use-interceptors"
 import {LoggingInterceptor} from "src/interceptors/logging.interceptor";
+import {CreateUserDto} from "src/dto/create-user.dto";
 
 @Injectable()
 @Controller('users')
@@ -41,3 +41,4 @@ export class UsersController {
         return this.usersService.createUser(body);
     }
 }
+

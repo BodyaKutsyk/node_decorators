@@ -1,4 +1,7 @@
-import { ValidationError as ValidationErrorType } from 'class-validator'
+export interface ErrorData {
+ name: string;
+ message: string
+}
 
 export class CustomError extends Error {
     name = 'Internal Server Error';
@@ -15,7 +18,7 @@ export class ForbiddenError extends CustomError {
 }
 
 export class ValidationError extends CustomError {
-    constructor({ data, message = 'Validation Error' }: { data?: ValidationErrorType[], message?: string }) {
+    constructor({ data, message = 'Validation Error' }: { data?: ErrorData[], message?: string }) {
         super(message);
         this.data = data;
     }
