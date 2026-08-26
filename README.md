@@ -41,3 +41,26 @@
 
 Під час кожної ітерації відбувається перевірка на `scope` з `Injectable`.1 Якщо `scope === 'singleton'` і такий екземпляр вже було згенеровано контейнером, то контейнер повертає раніше створений екземпляр.
 Якщо ж `scope === 'transient'`, то кожен раз створюється новий екземпляр.
+
+---
+
+## Full Lifecycle
+```` ts
+Guard
+↓
+Interceptor (before)
+↓
+Pipe
+↓
+Handler
+↓
+Interceptor (after)
+↓
+Filter (optional, on error)
+````
+the schema above behavior is tested in the `test/lifecycle.test.ts`
+
+----
+## Чому asyncLocalStorage?
+Існує безліч альтернатив для зберігання стану, але найкращим рішенням для данної архітектури є asyncLocalStorage, стан якого зберігається ієрархічно іншим вкладеним колбекам. Також цей стан існує лише в межах запиту, що є дуже зручним, на відмінну від глобальної змінної, яку можуть перезаписати інші потоки.
+Так  як `asyncLocalStorage.run()` обгортає весь запит, кожен lifecycle етап має доступ до стану через `asyncLocalStorage.getStore()` 
