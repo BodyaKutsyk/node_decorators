@@ -11,6 +11,8 @@ import {useGuards} from "src/decorators/use-guards";
 import {AuthGuard} from "src/guards/auth.guard";
 import {NotFoundError} from "src/errors";
 import {GetUserParamDto} from "src/dto/get-user-param.dto";
+import { UseInterceptors } from "src/decorators/use-interceptors"
+import {LoggingInterceptor} from "src/interceptors/logging.interceptor";
 
 @Injectable()
 @Controller('users')
@@ -32,6 +34,7 @@ export class UsersController {
         return this.usersService.getUsers();
     }
 
+    @UseInterceptors(new LoggingInterceptor())
     @useGuards(AuthGuard)
     @Post()
     createUser(@Body(new ValidationPipe()) body: CreateUserDto) {

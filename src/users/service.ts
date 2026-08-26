@@ -4,6 +4,8 @@ import {Database} from "src/db/db.service";
 import {TYPES, User} from "src/users/types";
 import {CreateUserDto} from "src/dto/create-user.dto";
 
+const timeout =  (ms: number) => new Promise((res) => setTimeout(res, ms))
+
 @Injectable()
 export class UsersService {
     // TODO: replace this shame with direct class injection based on design:paramtype
@@ -15,7 +17,8 @@ export class UsersService {
     getUser(id: number) {
         return this.database.get(id);
     }
-    createUser(user: CreateUserDto) {
+    async createUser(user: CreateUserDto) {
+        await timeout(1000);
         this.database.add(user);
     }
 }

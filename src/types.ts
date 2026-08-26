@@ -16,3 +16,7 @@ export class Guard {
         return false;
     };
 }
+
+export class Interceptor {
+    async intercept(request: Request, next: () => unknown): Promise<void> {}
+}

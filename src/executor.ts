@@ -6,9 +6,10 @@ import {
 } from "src/decorators/params";
 import {ValidationPipe} from "src/pipes/validation.pipe";
 import {GUARDS_METADATA_TYPE} from "src/decorators/use-guards";
-import {Guard} from "src/types";
+import {Guard, Interceptor} from "src/types";
 import {Ctx} from "src/container";
 import {ForbiddenError, ValidationError} from "src/errors";
+import {INTERCEPTORS_METADATA_KEY} from "src/decorators/use-interceptors";
 
 export interface RequestContext {
     body?: Record<string, unknown>;
@@ -43,6 +44,21 @@ export class Executor {
         }
 
         return allPassed;
+    }
+
+    private intercept(request: Request, i = 0): (cb: () => unknown) => unknown {
+        const interceptors: Interceptor[] = Reflect.getOwnMetadata(
+            INTERCEPTORS_METADATA_KEY, Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName
+        ) || [];
+
+        return (cb: () => unknown) => {
+            if (!interceptors[i]) {
+                return cb();
+            }
+
+            const next = () => this.intercept(request, i + 1)(cb)
+            return interceptors[i].intercept(request, next);
+        }
     }
 
     private getPropertyMetadataValues(): PropertyMetadataValues {
@@ -104,11 +120,13 @@ export class Executor {
             throw new ForbiddenError();
         }
 
-        await this.processParams(requestContext);
+        const handler = async () => {
+            await this.processParams(requestContext);
 
-        const instance = this.executionContext.instance as Record<string, Handler>;
+            const instance = this.executionContext.instance as Record<string, Handler>;
+            return instance[this.executionContext.methodName](...this.args)
+        }
 
-        return instance[this.executionContext.methodName](...this.args);
-
+        return await this.intercept(requestContext.request)(handler)
     }
 }
