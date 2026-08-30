@@ -11,12 +11,13 @@ import {Ctx} from "src/container";
 import {ForbiddenError, ValidationError} from "src/errors";
 import {INTERCEPTORS_METADATA_KEY} from "src/decorators/use-interceptors";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
+import {IncomingMessage} from "node:http";
 
 export interface RequestContext {
     body?: Record<string, unknown>;
     param?: Record<string, unknown>;
     query?: Record<string, unknown>;
-    request: Request;
+    request: IncomingMessage;
 }
 
 interface ExecutionContext {
@@ -31,7 +32,7 @@ export class Executor {
     private readonly lifecycleTester = new LifecycleTester();
     constructor(private readonly executionContext: ExecutionContext) {}
 
-    private guard(request: Request) {
+    private guard(request: IncomingMessage) {
         const guards: Ctx<Guard>[] = Reflect.getOwnMetadata(
             GUARDS_METADATA_TYPE, Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName
         ) || [];
@@ -48,7 +49,7 @@ export class Executor {
         return allPassed;
     }
 
-    private intercept(request: Request, i = 0): (cb: () => unknown) => unknown {
+    private intercept(request: IncomingMessage, i = 0): (cb: () => unknown) => unknown {
         const interceptors: Interceptor[] = Reflect.getOwnMetadata(
             INTERCEPTORS_METADATA_KEY, Object.getPrototypeOf(this.executionContext.instance), this.executionContext.methodName
         ) || [];

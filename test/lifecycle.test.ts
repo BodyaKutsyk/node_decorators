@@ -10,11 +10,11 @@ describe('lifecycle', () => {
         'Authorization': '1',
         'Content-Type': 'application/json'
     }
-    it('[filter] on non-existing path', async () => {
+    it('[middleware, filter] on non-existing path', async () => {
         await request(server).get('/hello');
-        assert.deepStrictEqual(lifecycleTester.getAll(), ['filter']);
+        assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'filter']);
     })
-    it('[guard, filter] on request without Authorization header', async () => {
+    it('[middleware, guard, filter] on request without Authorization header', async () => {
         const payload = {
             name: "Bodya",
             email: "myemail@gmail.com",
@@ -22,17 +22,17 @@ describe('lifecycle', () => {
         }
 
         await request(server).post('/users').send(payload);
-        assert.deepStrictEqual(lifecycleTester.getAll(), ['guard', 'filter']);
+        assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'guard', 'filter']);
     })
-    it("[pipe, handler, filter] on non existing GET /user without guards and interceptors", async () => {
+    it("[middleware, pipe, handler, filter] on non existing GET /user without guards and interceptors", async () => {
       await request(server).get('/users/10000');
-      assert.deepStrictEqual(lifecycleTester.getAll(), ['pipe', 'handler', 'filter'])
+      assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'pipe', 'handler', 'filter'])
     })
-    it("[guard, handler] on GET /users with guard", async () => {
+    it("[middleware, guard, handler] on GET /users with guard", async () => {
         await request(server).get('/users').set(headers);
-        assert.deepStrictEqual(lifecycleTester.getAll(), ['guard', 'handler'])
+        assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'guard', 'handler'])
     })
-    it('[guard, [before] interceptor, pipe, [after interceptor], filter] on invalid payload', async () => {
+    it('[middleware, guard, [before] interceptor, pipe, [after interceptor], filter] on invalid payload', async () => {
         const payload = {
             name: "Bodya",
             email: "blablabla",
@@ -40,6 +40,6 @@ describe('lifecycle', () => {
         }
 
         await request(server).post('/users').set(headers).send(payload);
-        assert.deepStrictEqual(lifecycleTester.getAll(), ['guard', '[before] interceptor', 'pipe', '[after] interceptor', 'filter']);
+        assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'guard', '[before] interceptor', 'pipe', '[after] interceptor', 'filter']);
     })
 })

@@ -1,4 +1,5 @@
 import {CreatedDto} from "src/utils/create-dto";
+import {IncomingMessage} from "node:http";
 
 export const METHODS = {
     get: 'GET',
@@ -12,13 +13,13 @@ export class Pipe {
 }
 
 export class Guard {
-    check(request: Request): boolean {
+    check(request: IncomingMessage): boolean {
         return false;
     };
 }
 
 export class Interceptor {
-    async intercept(request: Request, next: () => unknown): Promise<unknown> {
+    async intercept(request: IncomingMessage, next: () => unknown): Promise<unknown> {
         return;
     }
 }

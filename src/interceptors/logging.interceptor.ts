@@ -1,13 +1,14 @@
 import {Interceptor} from "src/types";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
 import {asyncRequestStorage} from "src/utils/async-request-storage";
+import {IncomingMessage} from "node:http";
 
 export class LoggingInterceptor extends Interceptor {
     private readonly lifecycleTester = new LifecycleTester();
     constructor() {
         super();
     }
-    async intercept(request: Request, next: () => unknown) {
+    async intercept(request: IncomingMessage, next: () => unknown) {
         const state = asyncRequestStorage.getStore();
         const start = new Date().getTime();
         if (state?.requestId) {

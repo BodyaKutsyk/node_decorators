@@ -1,35 +1,47 @@
 import 'reflect-metadata'
-import {createServer} from 'node:http';
+import {createServer, IncomingMessage} from 'node:http';
 import {Router} from "src/router";
 import {Method} from "src/types";
-import {isJson} from "src/utils/is-json";
 import {Executor, RequestContext} from "src/executor";
-import {messageToRequest} from "src/utils/message-to-request";
 import {CustomError, InternalError, NotFoundError, ValidationError} from "src/errors";
 import {ExceptionFilter} from "src/filters/exception.filter";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
 import {asyncRequestStorage} from "src/utils/async-request-storage";
 import {randomUUID} from "node:crypto";
+import {checkBody} from "src/utils/check-body";
+import {Middlewares} from "src/middlewares";
 
-function checkBody(contentType: string = '', body?: string) {
-    return contentType === 'application/json' && !!body?.trim() ? isJson(body) : false
+export interface CustomRequest extends IncomingMessage {
+    jsonBody?: Record<string, unknown>;
 }
 
-const server= createServer((req, res) => {
+
+
+const server= createServer((req: CustomRequest, res) => {
+    const middlewares = new Middlewares();
+    const lifecycleTester = new LifecycleTester();
     const path = new URL(req.url || '', `http://${req.headers.host}`);
     const router = new Router({ path: path.pathname, method: req.method as Method, queries: path.searchParams })
-    const lifeCycleTester = new LifecycleTester();
-    lifeCycleTester.reset();
     let body: string = '';
+    lifecycleTester.reset();
 
+    middlewares.use((req, res, next) => {
+        const contentType = req.headers['content-type'] || "";
+
+        if (checkBody(contentType, body)) {
+            req.jsonBody = JSON.parse(body);
+        } else if (req.method === 'POST') {
+            throw new ValidationError({ message: 'Unsupported content type' })
+        }
+        next()
+    })
 
     req.on('data', (chunk) => {
         body += chunk;
     })
 
     req.on('end', async () => {
-
-        const contentType = req.headers['content-type'];
+        middlewares.run(req, res);
         const route = router.findRoute();
         let requestId = req.headers['x-request-id'] as string;
 
@@ -46,18 +58,7 @@ const server= createServer((req, res) => {
                 const { controller, params, queries, methodName, container  } = route;
                 const instance = container.resolve(controller);
                 const executor = new Executor({ instance, methodName });
-                let processedBody: Record<string, unknown> = {};
-
-                if (checkBody(contentType, body)) {
-                    processedBody = JSON.parse(body);
-                } else {
-                    if (req.method === 'POST') {
-                        throw new ValidationError({ message: 'Unsupported content type' })
-                    }
-                }
-
-                const request = await messageToRequest(req, body);
-                const requestContext: RequestContext = { param: params, query: queries, body: processedBody, request };
+                const requestContext: RequestContext = { param: params, query: queries, body: req.jsonBody, request: req };
                 const response = await executor.execute(requestContext);
 
                 if (response) {
@@ -76,8 +77,7 @@ const server= createServer((req, res) => {
                 }
 
                 const error = isInternalError ? e : new InternalError();
-                const request = await messageToRequest(req, body);
-                const exceptionFilter = new ExceptionFilter(request, res);
+                const exceptionFilter = new ExceptionFilter(req, res);
 
                 exceptionFilter.catch(error);
             }

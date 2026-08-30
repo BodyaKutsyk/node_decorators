@@ -1,10 +1,10 @@
 import {CustomError} from "src/errors";
-import {ServerResponse} from "node:http";
+import {IncomingMessage, ServerResponse} from "node:http";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
 
 export class ExceptionFilter {
     private readonly lifecycleTester = new LifecycleTester()
-    constructor(private readonly req: Request, private readonly res: ServerResponse) {}
+    constructor(private readonly req: IncomingMessage, private readonly res: ServerResponse) {}
     catch(e: CustomError) {
         let processedErrorMessage: { message?: string, data?: unknown } = {};
 
