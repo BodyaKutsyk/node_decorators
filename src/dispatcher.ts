@@ -9,6 +9,7 @@ import {CustomError, InternalError, NotFoundError, ValidationError} from "src/er
 import {ExceptionFilter} from "src/filters/exception.filter";
 import {LifecycleTester} from "src/utils/lifecycle-tester";
 import {asyncRequestStorage} from "src/utils/async-request-storage";
+import {randomUUID} from "node:crypto";
 
 function checkBody(contentType: string = '', body?: string) {
     return contentType === 'application/json' && !!body?.trim() ? isJson(body) : false
@@ -30,7 +31,11 @@ const server= createServer((req, res) => {
 
         const contentType = req.headers['content-type'];
         const route = router.findRoute();
-        const requestId = req.headers['x-request-id'] as string;
+        let requestId = req.headers['x-request-id'] as string;
+
+        if (!requestId) {
+            requestId = randomUUID();
+        }
 
         await asyncRequestStorage.run({ requestId }, async () => {
             try {
@@ -57,6 +62,7 @@ const server= createServer((req, res) => {
 
                 if (response) {
                     res.setHeader('Content-Type', 'application/json');
+                    res.setHeader('X-Request-Id', requestId);
                     res.end(JSON.stringify(response));
                 } else {
                     res.statusCode = 204;
