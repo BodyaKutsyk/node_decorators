@@ -15,8 +15,6 @@ export interface CustomRequest extends IncomingMessage {
     jsonBody?: Record<string, unknown>;
 }
 
-
-
 const server= createServer((req: CustomRequest, res) => {
     const middlewares = new Middlewares();
     const lifecycleTester = new LifecycleTester();
@@ -36,6 +34,17 @@ const server= createServer((req: CustomRequest, res) => {
         next()
     })
 
+    middlewares.use((req, res, next) => {
+        let requestId = req.headers['x-request-id'] as string;
+
+        if (!requestId) {
+            requestId = randomUUID();
+        }
+
+        res.setHeader('X-Request-Id', requestId);
+        asyncRequestStorage.run({ requestId }, next)
+    })
+
     req.on('data', (chunk) => {
         body += chunk;
     })
@@ -43,45 +52,37 @@ const server= createServer((req: CustomRequest, res) => {
     req.on('end', async () => {
         middlewares.run(req, res);
         const route = router.findRoute();
-        let requestId = req.headers['x-request-id'] as string;
 
-        if (!requestId) {
-            requestId = randomUUID();
-        }
-
-        await asyncRequestStorage.run({ requestId }, async () => {
-            try {
-                if (!route) {
-                    throw new NotFoundError(`No matching route for path ${router.getPath()}`);
-                }
-
-                const { controller, params, queries, methodName, container  } = route;
-                const instance = container.resolve(controller);
-                const executor = new Executor({ instance, methodName });
-                const requestContext: RequestContext = { param: params, query: queries, body: req.jsonBody, request: req };
-                const response = await executor.execute(requestContext);
-
-                if (response) {
-                    res.setHeader('Content-Type', 'application/json');
-                    res.setHeader('X-Request-Id', requestId);
-                    res.end(JSON.stringify(response));
-                } else {
-                    res.statusCode = 204;
-                    res.end();
-                }
-            } catch (e) {
-                const isInternalError = e instanceof CustomError;
-
-                if (isInternalError) {
-                    console.log(e)
-                }
-
-                const error = isInternalError ? e : new InternalError();
-                const exceptionFilter = new ExceptionFilter(req, res);
-
-                exceptionFilter.catch(error);
+        try {
+            if (!route) {
+                throw new NotFoundError(`No matching route for path ${router.getPath()}`);
             }
-        })
+
+            const { controller, params, queries, methodName, container  } = route;
+            const instance = container.resolve(controller);
+            const executor = new Executor({ instance, methodName });
+            const requestContext: RequestContext = { param: params, query: queries, body: req.jsonBody, request: req };
+            const response = await executor.execute(requestContext);
+
+            if (response) {
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify(response));
+            } else {
+                res.statusCode = 204;
+                res.end();
+            }
+        } catch (e) {
+            const isInternalError = e instanceof CustomError;
+
+            if (isInternalError) {
+                console.log(e)
+            }
+
+            const error = isInternalError ? e : new InternalError();
+            const exceptionFilter = new ExceptionFilter(req, res);
+
+            exceptionFilter.catch(error);
+        }
 
         body = ''
     })
