@@ -8,7 +8,7 @@ describe('POST /users', () => {
         'Authorization': '1',
         'Content-Type': 'application/json'
     }
-    it('should return 200 OK on valid payload', async () => {
+    it('should return 204 Created on valid payload', async () => {
         const payload = {
             name: "Bodya",
             email: "myemail@gmail.com",
@@ -69,5 +69,21 @@ describe("GET /users", () => {
     it ('should return 404 Not Found', async () => {
         const response = await request(server).get('/users/100000');
         assert.strictEqual(response.statusCode, 404);
+    })
+    it('handles parallel requests', async () => {
+        const payload = {
+            name: "Bodya",
+            email: "myemail@gmail.com",
+            age: 21,
+        }
+
+        const request1 = request(server).get('/users/1');
+        const request2 = request(server).get('/users').set(headers);
+        const request3 = request(server).post('/users').set(headers).send(payload);
+        const results = await Promise.all([request1, request2, request3]);
+
+        results.forEach(result => {
+            assert.ok([204, 200].includes(result.statusCode))
+        })
     })
 })
