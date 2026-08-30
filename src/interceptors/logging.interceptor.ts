@@ -16,9 +16,7 @@ export class LoggingInterceptor extends Interceptor {
         this.lifecycleTester.addStep('[before] interceptor')
 
         try {
-            await next();
-        } catch (e) {
-            throw e;
+            return await next();
         } finally {
             const end = new Date().getTime();
             const executionTime = end - start;

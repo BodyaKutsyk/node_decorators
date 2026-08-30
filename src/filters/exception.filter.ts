@@ -6,9 +6,12 @@ export class ExceptionFilter {
     private readonly lifecycleTester = new LifecycleTester()
     constructor(private readonly req: Request, private readonly res: ServerResponse) {}
     catch(e: CustomError) {
-        let processedErrorMessage: { message: string, data?: unknown } = {
-            message: e.message,
-        };
+        let processedErrorMessage: { message?: string, data?: unknown } = {};
+
+        if (e.message) {
+            processedErrorMessage.message = e.message;
+        }
+
         this.res.statusCode = e.statusCode;
         this.res.statusMessage = e.name;
 
