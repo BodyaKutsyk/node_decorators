@@ -41,6 +41,7 @@ describe('POST /users', () => {
 describe("GET /users", () => {
     const headers = {
         'Authorization': '1',
+        'X-Request-Id': '717920'
     }
     it ('should return 200 OK and users', async () => {
         const response = await request(server).get('/users').set(headers);
@@ -83,7 +84,29 @@ describe("GET /users", () => {
         const results = await Promise.all([request1, request2, request3]);
 
         results.forEach(result => {
+            if (result.request.method === 'POST') {
+                assert.equal(result.headers['x-request-id'], headers["X-Request-Id"])
+            }
             assert.ok([204, 200].includes(result.statusCode))
+        })
+    })
+    it('returns uniq request ids each time', async () => {
+        const payload = {
+            name: "Bodya",
+            email: "myemail@gmail.com",
+            age: 21,
+        }
+
+        const requests = Array.from({ length: 10 }, () =>
+            request(server).post('/users').set('Authorization', headers.Authorization).send(payload)
+        )
+        const results = await Promise.all(requests);
+        let prevReqId = ''
+
+        results.forEach(result => {
+            const requestId = result.get('x-request-id') ?? '';
+            assert.notEqual(prevReqId, requestId)
+            prevReqId = requestId;
         })
     })
 })

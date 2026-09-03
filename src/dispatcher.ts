@@ -34,7 +34,12 @@ const server= createServer((req: CustomRequest, res) => {
         next()
     })
 
-    middlewares.use((req, res, next) => {
+    req.on('data', (chunk) => {
+        body += chunk;
+    })
+
+    req.on('end', async () => {
+        const route = router.findRoute();
         let requestId = req.headers['x-request-id'] as string;
 
         if (!requestId) {
@@ -42,18 +47,10 @@ const server= createServer((req: CustomRequest, res) => {
         }
 
         res.setHeader('X-Request-Id', requestId);
-        asyncRequestStorage.run({ requestId }, next)
-    })
-
-    req.on('data', (chunk) => {
-        body += chunk;
-    })
-
-    req.on('end', async () => {
-        middlewares.run(req, res);
-        const route = router.findRoute();
 
         try {
+            middlewares.run(req, res);
+
             if (!route) {
                 throw new NotFoundError(`No matching route for path ${router.getPath()}`);
             }
@@ -62,15 +59,16 @@ const server= createServer((req: CustomRequest, res) => {
             const instance = container.resolve(controller);
             const executor = new Executor({ instance, methodName });
             const requestContext: RequestContext = { param: params, query: queries, body: req.jsonBody, request: req };
-            const response = await executor.execute(requestContext);
-
-            if (response) {
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify(response));
-            } else {
-                res.statusCode = 204;
-                res.end();
-            }
+            await asyncRequestStorage.run({ requestId }, async () =>{
+                const response = await executor.execute(requestContext)
+                if (response) {
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify(response));
+                } else {
+                    res.statusCode = 204;
+                    res.end();
+                }
+            })
         } catch (e) {
             const isInternalError = e instanceof CustomError;
 

@@ -32,6 +32,16 @@ describe('lifecycle', () => {
         await request(server).get('/users').set(headers);
         assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'guard', 'handler'])
     })
+    it('[middleware, guard, [before] interceptor, pipe, handler, [after interceptor] on valid payload', async () => {
+        const payload = {
+            name: "Bodya",
+            email: "valid@valid.com",
+            age: 21,
+        }
+
+        await request(server).post('/users').set(headers).send(payload);
+        assert.deepStrictEqual(lifecycleTester.getAll(), ['middleware', 'guard', '[before] interceptor', 'pipe', 'handler', '[after] interceptor']);
+    })
     it('[middleware, guard, [before] interceptor, pipe, [after interceptor], filter] on invalid payload', async () => {
         const payload = {
             name: "Bodya",
