@@ -74,6 +74,10 @@ export class Router {
         return obj;
     }
 
+    getPath() {
+        return this.path;
+    }
+
     findRoute() {
         const routes = this.routes[this.method] || [];
         for (const { regexp, controller, paramNames, handler, container } of routes) {

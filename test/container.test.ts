@@ -8,7 +8,7 @@ import {
     InjectableTransientClass,
     InjectableClass as A,
     InjectableClass,
-    UserRepository, Database, Logger, UserService
+    UserRepository, Database, Logger, UserService, UserServiceWithoutBinding
 } from './mocks/classes'
 import { TYPES } from "src/tokens";
 
@@ -54,6 +54,6 @@ describe('DI Container', () => {
         assert.strictEqual(userService.repository.database.logger.log('test'), 'test')
     })
     it('throws "no binding found" on no token binding', () => {
-        assert.throws(() => container.resolve(UserService), { message: `No binding found for token: ${TYPES.userRepository.toString()}` })
+        assert.throws(() => container.resolve(UserServiceWithoutBinding), { message: `No binding found for token: ${TYPES.noBinding.toString()}` })
     })
 })

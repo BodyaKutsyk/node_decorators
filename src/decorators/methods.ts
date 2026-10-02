@@ -12,7 +12,7 @@ export function Get(path?: string) {
     }
 }
 
-export function Post(path?: 'string') {
+export function Post(path?: string) {
     return function (target: any, methodName: string, descriptor: PropertyDescriptor){
         Reflect.defineMetadata(METHOD_METADATA_KEY, METHODS.post, descriptor.value)
         if (path?.trim().length) {
